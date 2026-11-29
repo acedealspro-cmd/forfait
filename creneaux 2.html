@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Créneaux de la semaine – AceDeals</title>
+<style>
+  body{margin:0;background:#07090f;color:#e4ebf4;font-family:Inter,Arial,Helvetica,sans-serif;text-align:center;padding:16px}
+  canvas{max-width:100%;height:auto;border-radius:12px}
+  .btn{display:block;margin:18px auto;padding:16px 22px;max-width:420px;border:0;border-radius:14px;background:#0198fd;color:#fff;font-size:18px;font-weight:700;text-decoration:none}
+  p{color:#96a5b9;font-size:14px;max-width:420px;margin:8px auto}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1350" style="display:none"></canvas>
+<img id="img" alt="Créneaux de la semaine" style="max-width:100%;height:auto;border-radius:12px">
+<button id="share" class="btn" type="button">Partager / Enregistrer l'image</button>
+<a id="dl" class="btn" style="background:#20406e" download="creneaux_semaine.png" href="#">Télécharger (ordinateur)</a>
+<p>Sur téléphone : appuie sur le premier bouton puis « Enregistrer l'image » (ou choisis Messages). Sinon, appuie longuement sur l'image. Si rien ne marche depuis Gmail, ouvre le lien dans Safari ou Chrome.</p>
+<script>
+const DAYS=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
+const MONTHS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const FONT="Inter, 'Helvetica Neue', Arial, sans-serif";
+function nextMonday(){const t=new Date();t.setHours(12,0,0,0);const d=(8-t.getDay())%7||7;t.setDate(t.getDate()+d);return t;}
+function parse(s){
+  const out={};
+  s.split(/[;\n]/).forEach(l=>{
+    const m=l.trim().match(/^([A-Za-zéèûÉ]+)\s+(\d{1,2})\s*[hH:]\s*(\d{0,2})/);
+    if(!m)return; const di=DAYS.indexOf(m[1].toLowerCase()); if(di<0)return;
+    const h=+m[2], mn=m[3]?+m[3]:0;
+    (out[di]=out[di]||[]).push([h*60+mn,h+" h"+(mn?" "+String(mn).padStart(2,"0"):"")]);
+  });
+  const r={};Object.keys(out).map(Number).sort((a,b)=>a-b).forEach(k=>r[k]=out[k].sort((a,b)=>a[0]-b[0]).map(x=>x[1]));
+  return r;
+}
+function label(mon,di){const d=new Date(mon);d.setDate(d.getDate()+di);
+  const n=d.getDate();return DAYS[di][0].toUpperCase()+DAYS[di].slice(1)+" "+(n===1?"1er":n)+" "+MONTHS[d.getMonth()];}
+function rr(x,c,a,b,w,h,r,fill,stroke,lw){x.beginPath();x.roundRect(a,b,w,h,r);if(fill){x.fillStyle=fill;x.fill();}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;x.stroke();}}
+function draw(){
+  const q=new URLSearchParams(location.search);
+  const raw=q.get("c")||"lundi 12h;mardi 13h;mercredi 20h;jeudi 20h30;vendredi 9h;samedi 10h;samedi 13h";
+  let mon=nextMonday();
+  if(q.get("lundi")){const p=q.get("lundi").split("-");if(p.length===3)mon=new Date(+p[0],+p[1]-1,+p[2],12);}
+  const sched=parse(raw);
+  const cv=document.getElementById("c"),x=cv.getContext("2d");
+  const W=1080,BLUE="#2ea8ff",SILVER="#e4ebf4",DIM="#96a5b9",CARD="#0d182c",LINE="#20406e";
+  x.font="700 36px "+FONT;
+  const rows=[];
+  for(const di of Object.keys(sched)){
+    let lines=[[]],px=560;
+    for(const t of sched[di]){const w=Math.ceil(x.measureText(t).width)+46;
+      if(px+w>W-110){lines.push([]);px=560;}
+      lines[lines.length-1].push([t,w]);px+=w+14;}
+    rows.push([+di,lines]);
+  }
+  const hRows=rows.reduce((s,r)=>s+r[1].length*64+36+16,0);
+  const H=Math.max(1350,420+hRows+330);
+  cv.width=W;cv.height=H;
+  x.fillStyle="#07090f";x.fillRect(0,0,W,H);
+  const g=x.createRadialGradient(950,60,0,950,60,520);g.addColorStop(0,"rgba(10,90,160,.75)");g.addColorStop(1,"rgba(7,9,15,0)");
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.textBaseline="alphabetic";
+  x.fillStyle=SILVER;x.font="700 80px "+FONT;x.fillText("Leçons de tennis",100,160);
+  x.fillStyle=BLUE;x.fillRect(100,205,140,6);
+  x.fillStyle=DIM;x.font="400 38px "+FONT;x.fillText("Tennis Club de Vaux-sur-Mer",100,280);
+  x.fillStyle=BLUE;x.font="700 28px "+FONT;x.fillText("CRÉNEAUX DISPONIBLES CETTE SEMAINE",100,352);
+  let y=385;
+  for(const [di,lines] of rows){
+    const h=lines.length*64+36;
+    rr(x,0,100,y,W-200,h,22,CARD,LINE,2);
+    x.fillStyle=SILVER;x.font="700 34px "+FONT;x.fillText(label(mon,di),130,y+h/2+12);
+    let cy=y+18;
+    for(const line of lines){
+      let px=560;
+      for(const [t,w] of line){
+        rr(x,0,px,cy,w,52,14,"#0a3c6e",BLUE,2);
+        x.fillStyle=SILVER;x.font="700 36px "+FONT;x.fillText(t,px+(w-x.measureText(t).width)/2,cy+39);
+        px+=w+14;
+      }
+      cy+=64;
+    }
+    y+=h+16;
+  }
+  y+=40;
+  x.fillStyle=SILVER;x.font="400 36px "+FONT;
+  ["Réponds-moi avec ton créneau : je réserve","le terrain et je te confirme.","Premier message reçu, premier servi."].forEach(t=>{x.fillText(t,100,y);y+=50;});
+  x.fillStyle=LINE;x.fillRect(100,H-170,W-200,3);
+  x.fillStyle=SILVER;x.font="700 36px "+FONT;x.fillText("45 € l'heure  ·  Forfait 5 leçons : 185 €",100,H-105);
+  x.fillStyle=DIM;x.font="400 32px "+FONT;x.fillText("@acedeals.pro",100,H-52);
+  cv.toBlob(b=>{
+    const url=URL.createObjectURL(b);
+    document.getElementById("img").src=url;
+    document.getElementById("dl").href=url;
+    const f=new File([b],"creneaux_semaine.png",{type:"image/png"});
+    document.getElementById("share").onclick=async()=>{
+      try{
+        if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});}
+        else{document.getElementById("dl").click();}
+      }catch(e){}
+    };
+  },"image/png");
+}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(draw);
+</script>
+</body>
+</html>
